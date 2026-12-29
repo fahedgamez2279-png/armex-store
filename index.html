@@ -1178,90 +1178,306 @@ else if(page==="tcheck")renderCheck(decodeURIComponent(parts[1]||""))};
   },150);
 })(ARMEX);
 
-/* ---------- v43: تكاليف وأرباح API + حمايات + وثيقة API ---------- */
+/* ---------- v48: متعاملو API (مفعّلون) + كلفة متعاملو API + وثيقة API ---------- */
 (function(A){
+  var DOCS=[{"id": "start", "t": "البداية", "b": [{"t": "p", "x": "الـ API بيخلّي موقعك أو بوتك يشتري من ARMEX STORE تلقائياً بدون ما تدخل وتطلب يدوياً. بتبعت طلب، بتاخد رد فوراً، وبنخصم الثمن من رصيدك عنا."}, {"t": "h", "x": "خطوات البدء"}, {"t": "tbl", "h": ["الخطوة", "شو تعمل"], "r": [["1", "قدّم طلب حساب API من صفحة \"API للمطورين\" وانتظر الموافقة."], ["2", "ولّد مفتاحين من نفس الصفحة: مفتاح test للتجربة (ما بينخصم شي)، ومفتاح live للشراء الحقيقي."], ["3", "ابعت طلباتك على العنوان الموجود تحت."], ["4", "اشحن رصيدك من الموقع، وكل الأسعار بالدولار."]]}, {"t": "h", "x": "معلومات الاتصال"}, {"t": "tbl", "h": ["البند", "القيمة"], "r": [["العنوان", "{U}"], ["طريقة الطلب", "POST دايماً"], ["نوع المحتوى", "JSON (Content-Type: application/json)"], ["المفتاح", "بالهيدر X-API-Key، أو Authorization: Bearer ، أو حقل key داخل الطلب"], ["شكل المفتاح", "arx_live_... للحقيقي، و arx_test_... للتجريبي"]]}, {"t": "p", "x": "المفتاح متل كلمة السر. ما تحطو بكود بيشوفو الزبائن، وإذا شكّيت فيه ولّد غيره من صفحة \"API للمطورين\"، المفتاح القديم بيوقف فوراً."}, {"t": "h", "x": "شكل الرد"}, {"t": "p", "x": "كل رد JSON. إذا نجح الطلب بيكون فيه \"ok\": true. وإذا فشل بيكون \"ok\": false مع \"error\" (كود قصير تبرمج عليه) و\"message\" (شرح للإنسان)."}, {"t": "code", "x": "{ \"ok\": true, ... }\n\n{ \"ok\": false, \"error\": \"insufficient\", \"message\": \"رصيدك غير كافٍ\" }"}]}, {"id": "actions", "t": "الإجراءات", "b": [{"t": "p", "x": "كل طلب لازم فيه حقل action. هي كل الإجراءات المتاحة:"}, {"t": "act", "n": "balance", "d": "يرجّعلك رصيدك.", "p": [], "s": "{ \"action\": \"balance\" }", "r": "{ \"ok\": true, \"balance_usd\": 12.5, \"balance_syp\": 125000, \"usd_rate\": 10000 }", "note": null}, {"t": "act", "n": "services", "d": "قائمة الخدمات بأسعارك أنت (سعر الجملة).", "p": [], "s": "{ \"action\": \"services\" }", "r": "{ \"ok\": true, \"currency\": \"USD\", \"count\": 120, \"services\": [\n  { \"service\": 1001, \"name\": \"نجوم تلغرام 50\", \"category\": \"نجوم تلغرام\",\n    \"type\": \"fixed\", \"rate_per\": \"order\", \"rate\": 0.78, \"min\": 1, \"max\": 1,\n    \"params\": [ { \"name\": \"id\", \"label\": \"ID المستخدم\" } ] }\n] }", "note": "type: fixed يعني سعر ثابت للطلب. quantity يعني بتحدد كمية، والسعر rate لكل rate_per وحدة. params هي الحقول اللي لازم تبعتها مع الطلب."}, {"t": "act", "n": "retail", "d": "أسعار البيع للزبون العادي بالموقع (إذا الأدمن فعّلها لحسابك).", "p": [], "s": "{ \"action\": \"retail\" }", "r": "نفس شكل services، بس بأسعار التجزئة.", "note": null}, {"t": "act", "n": "add", "d": "طلب جديد (شراء).", "p": [["service", "رقم الخدمة من قائمة services. إجباري."], ["حقول الخدمة", "حسب params الخدمة، مثل id أو email أو link. إجبارية."], ["quantity", "الكمية، للخدمات اللي نوعها quantity بس."], ["ref", "رقم من عندك للطلب. إذا انرسل مرتين بنفس الرقم ما بينكرر الطلب ولا بينخصم مرتين. بنصحك تبعتو دايماً."], ["max_rate", "أعلى سعر بتقبلو. إذا السعر الحالي أعلى منو ما بينفّذ الطلب (شوف تغيّر الأسعار)."]], "s": "{ \"action\": \"add\", \"service\": 1001, \"id\": \"123456789\", \"ref\": \"order-77\", \"max_rate\": 1.5 }", "r": "{ \"ok\": true, \"order\": \"order-77\", \"status\": \"Pending\", \"charge_usd\": 0.78, \"charge_syp\": 7800, \"balance_syp\": 117200 }", "note": "بالمفتاح التجريبي (test) ما بينخصم شي وما بينرسل شي للمورّد. الرد نفس الشكل بس فيه \"test\": true ورقم الطلب بيبدأ بـ TEST."}, {"t": "act", "n": "status", "d": "حالة طلب أو أكتر.", "p": [["order", "رقم طلب واحد."], ["orders", "أكتر من طلب مفصولين بفاصلة (لحد 50)."]], "s": "{ \"action\": \"status\", \"order\": \"order-77\" }", "r": "{ \"ok\": true, \"order\": \"order-77\", \"status\": \"Completed\", \"service\": \"نجوم تلغرام 50\", \"charge_usd\": 0.78, \"delivery\": \"...\" }", "note": "إذا انرفض الطلب بيرجع \"status\": \"Canceled\" مع \"refunded\": true وسبب الرفض بـ reason، والمبلغ بيرجع لرصيدك تلقائياً."}, {"t": "act", "n": "changes", "d": "الخدمات اللي تغيّر سعرها من وقت معيّن.", "p": [["since", "وقت بالميلي ثانية. المرة الأولى ابعت 0، وبعدها ابعت قيمة now اللي رجعتلك."]], "s": "{ \"action\": \"changes\", \"since\": 1767000000000 }", "r": "{ \"ok\": true, \"now\": 1767003600000, \"count\": 1,\n  \"changes\": [ { \"service\": 1001, \"name\": \"نجوم تلغرام 50\", \"rate\": 0.81, \"rate_per\": \"order\", \"changed_at\": 1767002000000 } ] }", "note": null}, {"t": "h", "x": "حالات الطلب"}, {"t": "tbl", "h": ["status", "المعنى"], "r": [["Pending", "الطلب انسجّل وقيد التنفيذ."], ["In progress", "عم ينفّذ."], ["Completed", "تم التنفيذ."], ["Canceled", "انرفض والمبلغ رجع لرصيدك."]]}]}, {"id": "examples", "t": "أمثلة جاهزة", "b": [{"t": "p", "x": "بدّل YOUR_KEY بمفتاحك، ورقم الخدمة والحقول حسب الخدمة اللي بدك ياها. فيك تكتب مفتاحك بالخانة اللي فوق وبتتعبّى الأمثلة لحالها."}, {"t": "ex"}]}, {"id": "errors", "t": "الأخطاء", "b": [{"t": "p", "x": "إذا في خطأ بيجيك كود HTTP و\"error\". برمج على \"error\" مو على النص."}, {"t": "tbl", "h": ["error", "HTTP", "المعنى", "شو تعمل"], "r": [["invalid_key", "401", "المفتاح غلط أو موقوف", "تأكد من المفتاح أو ولّد غيره"], ["too_many_attempts", "429", "محاولات خاطئة كتيرة", "انتظر دقيقة"], ["suspended", "403", "الحساب موقوف", "تواصل مع الدعم"], ["not_active", "403", "الحساب لسا قيد المراجعة", "جرّب بمفتاح test لحد التفعيل"], ["api_paused", "503", "الـ API موقوف مؤقتاً للصيانة", "جرّب بعد شوي"], ["ip_not_allowed", "403", "عنوان الـ IP مو بقائمة المسموح", "ابعت الطلب من السيرفر المسجّل أو تواصل مع الدعم"], ["rate_limit", "429", "طلبات كتيرة بالدقيقة", "خفّف السرعة وجرّب بعد دقيقة"], ["bad_action", "400", "action غير معروف", "استعمل واحد من الإجراءات المذكورة"], ["bad_service", "404", "رقم خدمة غلط", "خود الرقم من services"], ["service_unavailable", "409", "الخدمة غير متاحة حالياً", "جرّب لاحقاً أو خدمة تانية"], ["price_changed", "409", "السعر الحالي أعلى من max_rate", "الرد فيه rate الجديد. ما انخصم شي. أعد المحاولة بالسعر الجديد"], ["order_too_big", "403", "قيمة الطلب أكبر من الحد المسموح لحسابك", "قسّم الطلب أو تواصل مع الدعم"], ["daily_limit", "429", "وصلت السقف اليومي", "جرّب بكرا أو تواصل مع الدعم"], ["insufficient", "402", "رصيدك غير كافٍ", "اشحن رصيدك"], ["bad_quantity", "400", "كمية غير صالحة", "التزم بـ min و max للخدمة"], ["missing_<حقل>", "400", "حقل مطلوب ناقص (الاسم بآخر الكود)", "أضف الحقل"], ["bad_id / bad_email / bad_number", "400", "قيمة حقل غير صحيحة", "صحّح القيمة"], ["missing_order", "400", "ما بعتّ order أو orders", "ابعت رقم الطلب"], ["hidden", "403", "الميزة غير مفعّلة لحسابك", "تواصل مع الدعم"], ["maintenance", "503", "المتجر بوضع صيانة", "جرّب بعد شوي"], ["supplier", "502", "تعذّر التنفيذ عند المورّد", "ما انخصم شي، جرّب مرة تانية"], ["server", "500", "خطأ عندنا", "جرّب بعد شوي"]]}]}, {"id": "prices", "t": "تغيّر الأسعار", "b": [{"t": "p", "x": "أسعارك مربوطة بكلفتنا. إذا غلّى سعر الخدمة عندنا بيرتفع سعرك تلقائياً. وإذا رخّص، سعرك بيضل ثابت لحد ما نعتمد التخفيض. والخدمة اللي تقفز كلفتها قفزة كبيرة فجأة بتتوقف عنك مؤقتاً لحد ما نراجعها."}, {"t": "h", "x": "كيف تحمي حالك"}, {"t": "tbl", "h": ["الطريقة", "شو بتعمل"], "r": [["max_rate بالطلب", "بتحدد أعلى سعر بتقبلو. إذا السعر أعلى بيرجع price_changed وما بينخصم شي."], ["changes", "بتسحب كل شي تغيّر سعرو من وقت معيّن، بمهمة كل 5 دقايق مثلاً، وبتحدّث أسعارك عندك."], ["Webhook", "بنبعتلك إشعار لسيرفرك أول ما يتغير سعر (شوف تبويب Webhook)."]]}, {"t": "h", "x": "مثال: تحديث الأسعار كل 5 دقايق"}, {"t": "code", "x": "since = 0\nloop every 5 minutes:\n    r = call(action=\"changes\", since=since)\n    for c in r[\"changes\"]: update_price(c[\"service\"], c[\"rate\"])\n    since = r[\"now\"]"}]}, {"id": "webhook", "t": "إشعارات Webhook", "b": [{"t": "p", "x": "بدل ما تسأل كل شوي، بنبعتلك إحنا. حط رابط https عام من صفحة \"API للمطورين\" (كرت Webhook) واضغط \"حفظ + اختبار\". بنبعت POST بجسم JSON لرابطك."}, {"t": "tbl", "h": ["الحدث (X-Armex-Event)", "متى", "محتواه"], "r": [["price_changed", "لما يتغير سعر خدمات عندك", "قائمة الخدمات بأسعارها الجديدة"], ["low_balance", "لما رصيدك ينزل تحت حد التنبيه", "balance_usd و threshold_usd"], ["ping", "لما تضغط اختبار", "ok: true"]]}, {"t": "h", "x": "التحقق من التوقيع"}, {"t": "p", "x": "كل طلب معو هيدر X-Armex-Signature بصيغة sha256=... وهو HMAC-SHA256 لجسم الطلب الخام بسرّ الـ Webhook (بتلاقيه بكرت Webhook). تحقق منو قبل ما تثق بالطلب."}, {"t": "code", "x": "# Python\nimport hmac, hashlib\nexpected = \"sha256=\" + hmac.new(SECRET.encode(), raw_body, hashlib.sha256).hexdigest()\nok = hmac.compare_digest(expected, request.headers[\"X-Armex-Signature\"])\n\n// PHP\n$ok = hash_equals(\"sha256=\" . hash_hmac(\"sha256\", $raw, $secret), $_SERVER[\"HTTP_X_ARMEX_SIGNATURE\"]);\n\n// Node.js\nconst exp = \"sha256=\" + crypto.createHmac(\"sha256\", SECRET).update(raw).digest(\"hex\");\nconst ok = crypto.timingSafeEqual(Buffer.from(exp), Buffer.from(sig));"}, {"t": "p", "x": "لازم يرد رابطك بكود 200 بسرعة. ما في إعادة محاولة، فإذا فاتك إشعار استعمل إجراء changes ليعوّضك."}]}, {"id": "try", "t": "جرّب", "b": [{"t": "p", "x": "جرّب أي إجراء من هون. استعمل مفتاح test عشان ما ينخصم شي."}, {"t": "try"}]}];
   var em=function(e){return (e&&e.message)||String(e)};
   var q=function(s,r){return (r||document).querySelector(s)};
-  var st=document.createElement("style");st.textContent="#v43adm,#v43cl{margin-top:14px}.v43-sum{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.v43-sum span{padding:3px 9px;border-radius:99px;background:rgba(255,255,255,.07);font-size:12px}.v43-sum .w{background:rgba(245,185,66,.18);color:#f5b942}.v43-sum .b{background:rgba(255,80,80,.18);color:#ff7b7b}.v43-r{display:grid;grid-template-columns:1fr auto;gap:6px 10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.07);font-size:13px}.v43-r small{display:block;opacity:.7;direction:ltr;text-align:right}.v43-r input{width:74px;padding:5px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.25);color:inherit;text-align:center}.v43-in{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.v43-b{padding:5px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:inherit;font:inherit;font-size:12px;cursor:pointer}.v43-b.ok{background:rgba(60,200,120,.22)}.v43-b.bad{background:rgba(255,80,80,.22)}.v43 select,.v43 textarea,.v43 .fld{width:100%;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.25);color:inherit;font:inherit;box-sizing:border-box}.v43 label{display:block;margin:8px 0 3px;font-size:12px;opacity:.85}.v43 pre{direction:ltr;text-align:left;overflow:auto;background:rgba(0,0,0,.35);padding:10px;border-radius:8px;font-size:12px;white-space:pre}.v43 table{width:100%;border-collapse:collapse;font-size:12px}.v43 td,.v43 th{border-bottom:1px solid rgba(255,255,255,.08);padding:5px;text-align:right;vertical-align:top}.v43 td code{direction:ltr;unicode-bidi:isolate}.v43 details{margin:8px 0}.v43 summary{cursor:pointer;font-weight:700;padding:6px 0}";document.head.appendChild(st);
-  var f4=function(x){return x==null?"-":(Math.round(x*1e4)/1e4)};
-  /* ======== الأدمن ======== */
-  var X={uid:"",m:"",data:null,list:null,filt:"",n:30,busy:false};
-  var FL={hold:["⛔ معلّقة بالقاطع","b"],pend:["⬇ المورّد رخّص","w"],paused:["⏸ موقوفة تلقائياً","b"],nocost:["؟ بلا كلفة","w"]};
-  async function load(){
-    try{
-      var r=await Promise.all([A.call("/apia/cost",X.uid?{uid:X.uid}:(X.m!==""?{m:+X.m}:{})),X.list?Promise.resolve(X.list):A.call("/apia/list")]);
-      X.data=r[0];X.list=r[1];
-    }catch(e){var b=q("#v43adm");if(b)b.innerHTML='<div class="msg-box err" style="display:block">'+esc(em(e))+"</div>";return}
-    paint();
+  var f4=function(x){return x==null?"-":String(Math.round(x*1e4)/1e4)};
+  var DAY=864e5;
+  var st=document.createElement("style");
+  st.textContent=".v48g2,.v48g3{display:grid;gap:6px;margin-top:8px}.v48g2{grid-template-columns:1fr 1fr}.v48g3{grid-template-columns:repeat(3,minmax(0,1fr))}.v48g2 .ap-btn,.v48g3 .ap-btn{height:34px;font-size:12.5px;border-radius:10px;padding:0 4px}"+
+  ".ap-set.c3{grid-template-columns:repeat(3,minmax(0,1fr))}.ap-set .full{grid-column:1/-1}.ap-set select{width:100%;padding:4px 6px;height:30px;border-radius:10px;border:1.5px solid rgba(138,43,226,.45);background:rgba(25,18,40,.9);color:inherit;font:700 12.5px Cairo,sans-serif}.ap-set .ap-chk{flex-direction:row;align-items:center;gap:6px}.ap-set .ap-chk input{width:auto;height:auto}"+
+  ".v48c .v48i,.v48i{width:60px!important;flex:none;box-sizing:border-box;height:30px;padding:4px 6px;border-radius:10px;border:1.5px solid rgba(138,43,226,.45);background:rgba(255,255,255,.05);color:inherit;font:700 13px Cairo,sans-serif;direction:ltr;text-align:center}.ap-btn.v48b{width:auto;height:30px;padding:0 10px;font-size:12px;border-radius:10px}"+
+  ".v48c{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-start;align-items:center}.apx-row.v48col{flex-direction:column;align-items:stretch;gap:6px}.v48top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px}.v48top small{font:700 12px/1.5 Cairo,sans-serif;opacity:.85}.v48top .ap-btn{width:auto}"+
+  ".v48pre{direction:ltr;text-align:left;white-space:pre;overflow-x:auto;font:600 11.5px/1.6 monospace;padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.3);border:1px solid rgba(138,43,226,.3);margin:6px 0}.v48tw{overflow-x:auto;margin:6px 0}.v48t{width:100%;border-collapse:collapse;font:600 12px/1.6 Cairo,sans-serif}.v48t th,.v48t td{padding:5px 6px;border-bottom:1px solid rgba(138,43,226,.18);text-align:right;vertical-align:top}.v48t th{opacity:.7;font-weight:700}.v48t td{overflow-wrap:anywhere}.v48t td:first-child{white-space:nowrap;overflow-wrap:normal}"+
+  ".v48a{padding:10px 0;border-bottom:1px solid rgba(138,43,226,.18)}.v48a h4{margin:0 0 4px;font:800 14px Cairo,sans-serif;color:#c9b6ff;direction:ltr;text-align:right}.v48in{width:100%;padding:4px 8px;height:34px;border-radius:10px;border:1.5px solid rgba(138,43,226,.45);background:rgba(255,255,255,.05);color:inherit;font:700 13px Cairo,sans-serif;box-sizing:border-box}textarea.v48in{height:90px;direction:ltr;text-align:left;font:600 12px monospace;padding:6px 8px}.v48tr{display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin:4px 0}.v48tr .v48i{width:100%!important}";
+  document.head.appendChild(st);
+  var CHIP=function(t,c){return '<span class="ap-chip '+(c||"")+'">'+esc(t)+"</span>"};
+  var SYPF=function(x){return typeof fmtC==="function"?fmtC(x):String(x)};
+  var ago=function(ms){if(!ms)return "لا يوجد";var d=Math.floor((Date.now()-ms)/DAY);return d<=0?"اليوم":d===1?"أمس":"قبل "+d+" يوم"};
+  function mkv(id,t,adm){
+    if(document.getElementById("view-"+id))return;
+    var v=document.createElement("div");v.className="view";v.id="view-"+id;
+    v.innerHTML='<div class="pg"><h2 class="pg-title">'+t+'</h2><div id="body-'+id+'"></div></div>';
+    var vs=document.querySelectorAll(".view");vs[vs.length-1].after(v);
+    A.pages.push(id);if(adm)A.adminPages.push(id);TITLES[id]=t;
   }
-  function cl(){return X.uid&&X.list?X.list.clients.find(function(c){return c.uid===X.uid}):null}
-  function paint(){
-    var b=q("#v43adm");if(!b||!X.data)return;var D=X.data,s=D.sum,c=cl();
-    var opts='<option value="">— كل المتعاملين (عام) —</option>'+X.list.clients.map(function(x){return '<option value="'+esc(x.uid)+'"'+(x.uid===X.uid?" selected":"")+">"+esc(x.name||x.email)+"</option>"}).join("");
-    var h='<div class="auth-box wallet-box st-card v43"><h3>💹 تكاليف وأرباح الـ API</h3>';
-    h+='<p class="st-note">سعر المتعامل = كلفتك عند المورّد × (1 + نسبة الربح). ما بتنخفي خدمة لأن النسبة قلّت. إذا المورّد رخّص السعر بيضل ثابت لحد ما توافق، وإذا غلّى بيرتفع تلقائياً ضمن حد القاطع.</p>';
-    h+='<div class="v43-sum"><span>'+D.rows.length+' خدمة</span>'+(s.hold?'<span class="b">'+s.hold+" معلّقة</span>":"")+(s.pend?'<span class="w">'+s.pend+" بانتظار موافقتك (رخّصت)</span>":"")+(s.paused?'<span class="b">'+s.paused+" موقوفة</span>":"")+(s.over?'<span class="w">'+s.over+" سعرها فوق التجزئة</span>":"")+(s.nocost?'<span>'+s.nocost+" بلا كلفة</span>":"")+"</div>";
-    h+='<label>المتعامل</label><select id="v43u">'+opts+"</select>";
-    if(!X.uid)h+='<label>معاينة نسبة ربح % (اختياري)</label><input class="fld" id="v43m" type="number" min="0" step="0.5" inputmode="decimal" value="'+esc(X.m)+'" placeholder="مثلاً 10">';
-    h+='<div class="v43-in" style="margin-top:10px"><button class="v43-b ok" data-x="upall">اعتماد كل المعلّقة (غلا)</button><button class="v43-b ok" data-x="downall">اعتماد كل التخفيضات</button><button class="v43-b '+(D.cfg.off?"bad":"")+'" data-x="kill">'+(D.cfg.off?"🔴 الـ API متوقف — اضغط للتشغيل":"🟢 الـ API شغّال — إيقاف طوارئ")+"</button></div>";
-    var need=D.rows.filter(function(r){return r.flag==="hold"||r.flag==="pend"||r.flag==="paused"});
-    if(need.length){h+='<h4 class="st-h">بانتظار قرارك</h4>'+need.map(function(r){var f=FL[r.flag];return '<div class="v43-r"><div><b>'+esc(r.name)+'</b> <span class="v43-sum"><span class="'+f[1]+'">'+f[0]+'</span></span><small>كلفة حية $'+f4(r.cost)+" / أساس السعر $"+f4(r.basis)+(r.to!=null?" / الجديدة $"+f4(r.to):"")+'</small></div><div>'+(r.flag==="hold"?'<button class="v43-b ok" data-x="up" data-k="'+esc(r.k)+'">اعتماد</button>':r.flag==="pend"?'<button class="v43-b ok" data-x="down" data-k="'+esc(r.k)+'">اعتماد</button>':'<button class="v43-b" data-x="unp" data-k="'+esc(r.k)+'">تشغيل</button>')+"</div></div>"}).join("")}
-    var ov=D.rows.filter(function(r){return r.over});
-    if(ov.length){h+='<h4 class="st-h">خدمات غير متوافقة مع النسبة (سعر الجملة أعلى من التجزئة)</h4>'+ov.slice(0,40).map(function(r){return rowEd(r)}).join("")}
-    h+='<h4 class="st-h">كل الخدمات</h4><input class="fld" id="v43f" placeholder="🔍 ابحث باسم خدمة" value="'+esc(X.filt)+'">';
-    var fl=D.rows.filter(function(r){return !X.filt||(r.name+" "+r.cat).indexOf(X.filt)>=0});
-    h+='<div id="v43rows">'+fl.slice(0,X.n).map(function(r){return rowEd(r)}).join("")+"</div>"+(fl.length>X.n?'<button class="v43-b" data-x="more" style="margin-top:8px">عرض المزيد ('+(fl.length-X.n)+")</button>":"")+"</div>";
-    /* إعدادات */
-    var C=D.cfg;
-    h+='<div class="auth-box wallet-box st-card v43"><h3>🛡 حمايات الـ API</h3><label>حد القاطع % (ارتفاع كلفة المورّد فوقو يوقف الخدمة لحد موافقتك)</label><input class="fld" id="v43brk" type="number" min="1" value="'+C.brk+'"><label>إيقاف خدمة تلقائياً بعد كم رفض من المورّد (بساعة)</label><input class="fld" id="v43rej" type="number" min="1" value="'+C.rejN+'"><label>تجميد متعامل إذا تخطّى كم طلب خلال 5 دقائق</label><input class="fld" id="v43sp" type="number" min="5" value="'+C.spike+'"><label>مستويات الحجم (سطر لكل مستوى: حجم$ شهري : نسبة%) مثال: 500:8</label><textarea id="v43t" rows="3" placeholder="0:12&#10;500:8&#10;2000:5">'+esc((C.tiers||[]).map(function(t){return t.min+":"+t.margin}).join("\n"))+'</textarea><div class="v43-in" style="margin-top:10px"><button class="v43-b ok" data-x="cfg">حفظ</button></div><div class="ap-err" id="v43e"></div></div>';
-    /* لكل متعامل */
-    if(c){
-      h+='<div class="auth-box wallet-box st-card v43"><h3>⚙ حمايات '+esc(c.name||c.email)+'</h3><label>IP مسموحة (اختياري — فاضي = بدون قيد، افصل بمسافة)</label><input class="fld" id="v43ip" dir="ltr" value="'+esc((c.ips||[]).join(" "))+'"><label>أقصى قيمة للطلب الواحد $ (0 = بلا حد)</label><input class="fld" id="v43mo" type="number" min="0" value="'+(c.maxOrder||0)+'"><label>سقف يومي $ (0 = بلا حد)</label><input class="fld" id="v43dc" type="number" min="0" value="'+(c.dailyCap||0)+'"><label>تنبيه رصيد قليل $ (0 = مطفي)</label><input class="fld" id="v43lo" type="number" min="0" value="'+(c.lowUsd||0)+'"><label class="ap-chk"><input id="v43tr" type="checkbox" '+(c.useTier?"checked":"")+"> تفعيل مستويات الحجم لهالمتعامل (بتستبدل نسبتو)</label>"+'<p class="st-note">حجم آخر 30 يوم: $'+f4(c.vol30||0)+" — اليوم: $"+f4(c.today||0)+'</p><div class="v43-in"><button class="v43-b ok" data-x="cset">حفظ</button></div></div>';
+  mkv("apicost","كلفة متعاملو API",true);
+  mkv("apidocs","وثيقة API",false);
+  var baseU=function(){return (typeof proxyBase==="function"?proxyBase():"")+"/api/v1"};
+  var navBack='<div class="adm-nav"><a href="#/admin">← لوحة الأدمن</a></div>';
+
+  /* ---------- شريط الإشعارات (أعلى صفحتي الأدمن) ---------- */
+  var CFG={loud:false,off:false};
+  function topBar(){
+    return '<div class="v48top"><small>إشعارات التلغرام: <b>'+(CFG.loud?"كاملة (ملخص كل ساعة)":"الطوارئ فقط")+'</b></small><button type="button" class="ap-btn v48b" data-q="loud">'+(CFG.loud?"طوارئ فقط":"تشغيل الكاملة")+"</button></div>";
+  }
+  async function toggleLoud(re){
+    try{var r=await A.call("/apia/cfg",{loud:!CFG.loud});CFG.loud=!CFG.loud;toast(CFG.loud?"الإشعارات الكاملة شغّالة":"صارت الطوارئ فقط");re()}catch(e){toast(em(e))}
+  }
+
+  /* ================= متعاملو API ================= */
+  var S={list:null,tab:"act",sort:"vol",idle:false,open:{},logs:{}};
+  var csvDl=function(name,rows){
+    var t="\ufeff"+rows.map(function(r){return r.map(function(c){c=String(c==null?"":c);return /[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(",")}).join("\n");
+    var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"text/csv;charset=utf-8"}));a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500);
+  };
+  var isIdle=function(c){var t=c.lastAt||c.okAt||c.reqAt||0;return Date.now()-t>30*DAY};
+  A.renderApiAdmin=async function(){
+    var box=q("#body-apiadmin");if(!box||!isAdmin())return;
+    if(!S.list)box.innerHTML=navBack+'<div class="hist-empty">جاري التحميل...</div>';
+    try{S.list=await A.call("/apia/list");CFG.loud=!!(S.list.cfg&&S.list.cfg.loud);CFG.off=!!(S.list.cfg&&S.list.cfg.off)}catch(e){box.innerHTML=navBack+'<div class="msg-box err" style="display:block">'+esc(em(e))+"</div>";return}
+    A.drawApiAdmin();
+  };
+  function client(c){
+    var open=!!S.open[c.uid],act=c.status==="active",lg=S.logs[c.uid];
+    var chip=act?(isIdle(c)?CHIP("خامل","wait"):CHIP("فعّال","ok")):c.status==="pending"?CHIP("قيد المراجعة","wait"):c.status==="suspended"?CHIP("موقوف","bad"):CHIP("مرفوض","bad");
+    var h='<div class="auth-box wallet-box st-card" data-uid="'+esc(c.uid)+'"><h3>'+esc(c.name||"متعامل")+" "+chip+'</h3><small dir="ltr" class="st-note">'+esc(c.email)+"</small>";
+    h+='<div class="ap-kv">';
+    h+='<div><small>الرصيد</small><b dir="ltr">'+(c.balance==null?"-":SYPF(c.balance))+"</b></div><div><small>آخر طلب</small><b>"+ago(c.lastAt)+"</b></div>";
+    if(act){h+='<div><small>اليوم / الأسبوع</small><b>'+((c.today&&c.today.n)||0)+" / "+(c.week||0)+'</b></div><div><small>حجم 30 يوم / النسبة</small><b dir="ltr">$'+f4(c.vol30||0)+" / "+(c.margin==null?"-":c.margin+"%")+"</b></div>"}
+    else{h+='<div><small>تاريخ طلبه</small><b>'+(c.reqAt?new Date(c.reqAt).toLocaleDateString("ar-SY"):"-")+'</b></div><div><small>ملاحظته</small><b>'+(c.note?esc(c.note):"-")+"</b></div>"}
+    if(c.url)h+='<div style="grid-column:1/-1"><small>الموقع</small><a class="ap-lnk" href="'+esc(c.url)+'" target="_blank" rel="noopener noreferrer">'+esc(c.url)+"</a></div>";
+    if(c.bot)h+='<div style="grid-column:1/-1"><small>البوت</small><a class="ap-lnk" href="https://t.me/'+encodeURIComponent(c.bot)+'" target="_blank" rel="noopener noreferrer">@'+esc(c.bot)+"</a></div>";
+    h+="</div>";
+    if(c.anote)h+='<p class="st-note">ملاحظتك: '+esc(c.anote)+"</p>";
+    if(act){
+      h+='<div class="v48g2"><button type="button" class="ap-btn" data-q="open">'+(open?"إخفاء التفاصيل":"التفاصيل والإعدادات")+'</button><button type="button" class="ap-btn danger" data-q="suspend">إيقاف الحساب</button></div>';
+      if(open){
+        h+='<div class="ap-set" style="margin-top:10px"><label>هامش الربح % فوق كلفتك<input data-f="margin" type="number" min="0" step="0.5" inputmode="decimal" value="'+(c.margin==null?"":c.margin)+'"></label><label>حد الطلبات بالدقيقة<input data-f="rpm" type="number" min="0" inputmode="numeric" value="'+(c.rpm||"")+'" placeholder="120"></label><label>حد الشراء بالدقيقة<input data-f="addpm" type="number" min="0" inputmode="numeric" value="'+(c.addpm||"")+'" placeholder="30"></label><label>أقصى قيمة للطلب $<input data-f="maxOrder" type="number" min="0" inputmode="decimal" value="'+(c.maxOrder||"")+'" placeholder="بلا حد"></label><label>سقف يومي $<input data-f="dailyCap" type="number" min="0" inputmode="decimal" value="'+(c.dailyCap||"")+'" placeholder="بلا حد"></label><label>تنبيه رصيد قليل $<input data-f="lowUsd" type="number" min="0" inputmode="decimal" value="'+(c.lowUsd||"")+'" placeholder="2"></label>'+
+        '<label class="full">IP مسموحة (اختياري، افصل بمسافة)<input data-f="ips" dir="ltr" value="'+esc((c.ips||[]).join(" "))+'" placeholder="بدون قيد"></label><label class="full">ملاحظة خاصة (إلك بس)<input data-f="anote" value="'+esc(c.anote||"")+'" style="direction:rtl;text-align:right"></label>'+
+        '<label class="ap-chk"><input data-f="hideRetail" type="checkbox" '+(c.hideRetail?"checked":"")+'>إخفاء أسعار التجزئة عنو</label><label class="ap-chk"><input data-f="useTier" type="checkbox" '+(c.useTier?"checked":"")+'>مستويات الحجم</label></div><div class="ap-err"></div>';
+        h+='<div class="v48g2"><button type="button" class="ap-btn ok" data-q="save">حفظ الإعدادات</button>'+(c.url||c.bot?'<button type="button" class="ap-btn" data-q="verify">فحص الموقع والبوت</button>':"<span></span>")+"</div>";
+        if(c.chk)h+='<p class="st-note">فحص الروابط ('+new Date(c.chk.at).toLocaleDateString("ar-SY")+"): "+[c.chk.url?"الموقع: "+esc(c.chk.url.note):"",c.chk.bot?"البوت: "+esc(c.chk.bot.note):""].filter(Boolean).join(" - ")+"</p>";
+        h+='<h4 class="st-h">نشاط المتعامل</h4>';
+        if(!lg)h+='<p class="st-note">جاري التحميل...</p>';
+        else if(lg.err)h+='<p class="st-note">'+esc(lg.err)+"</p>";
+        else{
+          h+='<p class="st-note">آخر '+lg.n+" طلب: مرفوض "+lg.rej+(lg.n?" ("+Math.round(lg.rej*100/lg.n)+"%)":"")+"</p>";
+          h+=lg.orders.slice(0,6).map(function(o){return '<div class="apx-row"><div>'+esc(o.name)+'<small>'+(o.at?new Date(o.at).toLocaleString("ar-SY"):"")+'</small></div><div class="ap-px">$'+f4(o.usd)+" "+esc({approved:"مكتمل",rejected:"مرفوض",pending:"قيد التنفيذ",processing:"عم ينفّذ"}[o.status]||o.status)+"</div></div>"}).join("")||'<p class="st-note">ما في طلبات API لسا</p>';
+          if(lg.errs.length)h+='<p class="st-note">آخر الأخطاء: '+lg.errs.slice(0,6).map(function(x){return '<span dir="ltr">'+esc(x.c)+"</span> ("+new Date(x.t).toLocaleDateString("ar-SY")+")"}).join("، ")+"</p>";
+        }
+      }
+    }else{
+      var b='';
+      if(c.status==="pending")b='<button type="button" class="ap-btn ok" data-q="approve">قبول وتفعيل</button><button type="button" class="ap-btn danger" data-q="reject">رفض الطلب</button>';
+      else if(c.status==="suspended")b='<button type="button" class="ap-btn ok" data-q="approve">إعادة التفعيل</button><button type="button" class="ap-btn danger" data-q="del">حذف الحساب</button>';
+      else b='<button type="button" class="ap-btn ok" data-q="approve">إعادة التفعيل</button><button type="button" class="ap-btn danger" data-q="del">حذف الحساب</button>';
+      if(c.status==="pending")h+='<div class="ap-set"><label>هامش الربح % فوق كلفتك<input data-f="margin" type="number" min="0" step="0.5" inputmode="decimal" value="'+(c.margin==null?"":c.margin)+'" placeholder="مثلاً 10"></label></div>';
+      h+='<div class="ap-err"></div><div class="v48g2">'+b+"</div>";
     }
-    b.innerHTML=h;
+    return h+"</div>";
   }
-  function rowEd(r){
-    var c=cl(),hid=c&&(c.hid||[]).indexOf(r.k)>=0,pf=r.price==null?null:r.price-(r.cost||0);
-    return '<div class="v43-r"><div><b>'+esc(r.name)+"</b>"+(r.flag?' <span class="v43-sum"><span class="'+FL[r.flag][1]+'">'+FL[r.flag][0]+"</span></span>":"")+(hid?' <span class="v43-sum"><span class="b">مخفية عنو</span></span>':"")+'<small>كلفتي $'+f4(r.cost)+" ← للمتعامل $"+f4(r.price)+" | تجزئة $"+f4(r.retail)+(pf!=null&&r.cost?" | ربحي $"+f4(pf):"")+(r.over?" ⚠":"")+'</small></div><div class="v43-in"><input data-k="'+esc(r.k)+'" type="number" min="0" step="0.5" inputmode="decimal" value="'+(r.m==null?"":r.m)+'" title="نسبة % '+(r.own?"خاصة بالمتعامل":r.glob?"عامة للخدمة":"افتراضية")+'"><button class="v43-b ok" data-x="sm" data-k="'+esc(r.k)+'">تطبيق</button>'+((r.own||r.glob)?'<button class="v43-b" data-x="smx" data-k="'+esc(r.k)+'" title="حذف النسبة الخاصة">↺</button>':"")+(X.uid?'<button class="v43-b '+(hid?"ok":"")+'" data-x="hid" data-k="'+esc(r.k)+'">'+(hid?"إظهار":"إخفاء")+"</button>":"")+"</div></div>";
+  A.drawApiAdmin=function(){
+    var box=q("#body-apiadmin"),L=S.list;if(!box||!L)return;
+    var all=L.clients,act=all.filter(function(c){return c.status==="active"}),oth=all.filter(function(c){return c.status!=="active"});
+    var h=navBack+topBar();
+    var tot=act.reduce(function(a,c){return a+((c.today&&c.today.n)||0)},0),wk=act.reduce(function(a,c){return a+(c.week||0)},0),idle=act.filter(isIdle).length;
+    h+='<div class="auth-box wallet-box st-card"><h3>ملخص</h3><div class="ap-kv"><div><small>حسابات مفعّلة</small><b>'+act.length+"</b></div><div><small>خاملة (30 يوم+)</small><b>"+idle+"</b></div><div><small>طلبات اليوم</small><b>"+tot+"</b></div><div><small>طلبات الأسبوع</small><b>"+wk+'</b></div></div><div class="v48g2"><button type="button" class="ap-btn" data-q="exp0">أرباح هالشهر (CSV)</button><button type="button" class="ap-btn" data-q="exp1">أرباح الشهر الماضي (CSV)</button></div></div>';
+    h+='<div class="ap-chips"><button type="button" class="chip '+(S.tab==="act"?"on":"")+'" data-q="tab" data-t="act">المفعّلون ('+act.length+')</button><button type="button" class="chip '+(S.tab==="oth"?"on":"")+'" data-q="tab" data-t="oth">غير مفعّلين ('+oth.length+")</button>"+(S.tab==="act"?'<button type="button" class="chip '+(S.sort==="vol"?"on":"")+'" data-q="sort" data-s="vol">الأكثر شراءً</button><button type="button" class="chip '+(S.sort==="new"?"on":"")+'" data-q="sort" data-s="new">الأحدث</button><button type="button" class="chip '+(S.idle?"on":"")+'" data-q="idle">الخاملون</button>':"")+"</div>";
+    if(S.tab==="act"){
+      var l=act.slice();if(S.idle)l=l.filter(isIdle);
+      l.sort(S.sort==="vol"?function(a,b){return (b.vol30||0)-(a.vol30||0)}:function(a,b){return (b.okAt||b.reqAt||0)-(a.okAt||a.reqAt||0)});
+      h+=l.length?l.map(client).join(""):'<div class="hist-empty">ما في حسابات</div>';
+    }else{
+      var o=oth.slice().sort(function(a,b){return (a.status==="pending"?0:1)-(b.status==="pending"?0:1)||(b.reqAt||0)-(a.reqAt||0)});
+      h+=o.length?o.map(client).join(""):'<div class="hist-empty">ما في حسابات</div>';
+    }
+    box.innerHTML=h;
+  };
+  async function loadLog(uid){
+    try{S.logs[uid]=await A.call("/apia/log",{uid:uid})}catch(e){S.logs[uid]={err:em(e)}}
+    A.drawApiAdmin();
   }
-  async function act(a,t){
-    var k=t.dataset.k,call=async function(p,b,ok){try{await A.call(p,b);if(ok)toast(ok);X.list=null;await load()}catch(e){toast(em(e))}};
-    if(a==="more"){X.n+=30;paint();return}
+  document.addEventListener("click",async function(e){
+    var t=e.target.closest&&e.target.closest("#view-apiadmin [data-q]");if(!t)return;
+    var a=t.dataset.q,cardEl=t.closest("[data-uid]"),uid=cardEl&&cardEl.dataset.uid;
+    if(a==="loud")return toggleLoud(function(){A.drawApiAdmin()});
+    if(a==="tab"){S.tab=t.dataset.t;return A.drawApiAdmin()}
+    if(a==="sort"){S.sort=t.dataset.s;return A.drawApiAdmin()}
+    if(a==="idle"){S.idle=!S.idle;return A.drawApiAdmin()}
+    if(a==="exp0"||a==="exp1"){
+      var d=new Date(Date.now()+3*3600e3);if(a==="exp1")d.setUTCMonth(d.getUTCMonth()-1);
+      var mo=d.getUTCFullYear()+String(d.getUTCMonth()+1).padStart(2,"0");
+      try{var r=await A.call("/apia/export",{month:mo});if(!r.rows.length)return toast("ما في طلبات API بهالشهر");csvDl("armex-api-profit-"+mo+".csv",[["المتعامل","البريد","الطلبات","المبيعات $","الكلفة $","الربح $"]].concat(r.rows.map(function(x){return [x.name,x.email,x.n,x.sales,x.cost,x.profit]})))}catch(x){toast(em(x))}
+      return;
+    }
+    if(!uid)return;
+    var er=cardEl.querySelector(".ap-err");
+    var val=function(f){var i=cardEl.querySelector('[data-f="'+f+'"]');return i?(i.type==="checkbox"?i.checked:i.value.trim()):""};
+    var num=function(f){var v=val(f);return v===""?0:+v};
+    var run=async function(p,ok){t.disabled=true;if(er)er.classList.remove("on");try{await A.call("/apia/set",p);toast(ok);S.list=null;await A.renderApiAdmin()}catch(x){if(er){er.textContent=em(x);er.classList.add("on")}t.disabled=false}};
+    if(a==="open"){S.open[uid]=!S.open[uid];A.drawApiAdmin();if(S.open[uid]&&!S.logs[uid])loadLog(uid);return}
+    if(a==="save"){var p={uid:uid};var m=val("margin");if(m!=="")p.margin=+m;p.rpm=num("rpm");p.addpm=num("addpm");p.maxOrder=num("maxOrder");p.dailyCap=num("dailyCap");p.lowUsd=num("lowUsd");p.ips=val("ips");p.anote=val("anote");p.hideRetail=val("hideRetail");p.useTier=val("useTier");return run(p,"تم حفظ الإعدادات")}
+    if(a==="approve"){var p2={uid:uid,status:"active"};var m2=val("margin");if(m2!=="")p2.margin=+m2;else{var cc=S.list.clients.find(function(x){return x.uid===uid});if(!cc||cc.margin==null){if(er){er.textContent="حدّد هامش الربح أولاً";er.classList.add("on")}return}}return run(p2,"تم التفعيل")}
+    if(a==="suspend"){if(!await askDialog({title:"إيقاف هالمتعامل؟",text:"مفاتيحه رح توقف فوراً، وبترجع تفعّلو وقت ما بدك.",ok:"إيقاف",danger:true}))return;return run({uid:uid,status:"suspended"},"تم الإيقاف")}
+    if(a==="reject"){var r2=await askDialog({title:"رفض الطلب",text:"اكتب السبب (بيوصل للمتعامل)",input:"السبب",ok:"رفض",danger:true});if(!r2)return;return run({uid:uid,status:"rejected",reason:r2},"تم الرفض")}
+    if(a==="del"){if(!await askDialog({title:"حذف هالحساب؟",text:"بينحذف حساب الـ API ومفاتيحه وسجلو نهائياً. حساب الموقع وطلباتو ما بيتأثروا.",ok:"حذف",danger:true}))return;t.disabled=true;try{await A.call("/apia/del",{uid:uid});toast("تم الحذف");S.list=null;await A.renderApiAdmin()}catch(x){if(er){er.textContent=em(x);er.classList.add("on")}t.disabled=false}return}
+    if(a==="verify"){t.disabled=true;try{await A.call("/apia/verify",{uid:uid});S.list=null;await A.renderApiAdmin()}catch(x){if(er){er.textContent=em(x);er.classList.add("on")}t.disabled=false}}
+  });
+
+  /* ================= كلفة متعاملو API ================= */
+  var X={uid:"",m:"",data:null,filt:"",n:5};
+  var FLG={hold:["معلّقة بالقاطع","bad"],pend:["المورّد رخّص","wait"],paused:["موقوفة تلقائياً","bad"],nocost:["بلا كلفة","wait"]};
+  A.renderApiCost=async function(){
+    var box=q("#body-apicost");if(!box||!isAdmin())return;
+    if(!X.data)box.innerHTML=navBack+'<div class="hist-empty">جاري التحميل...</div>';
+    await loadCost();
+  };
+  async function loadCost(){
+    var box=q("#body-apicost");
+    try{
+      var r=await Promise.all([A.call("/apia/cost",X.uid?{uid:X.uid}:(X.m!==""?{m:+X.m}:{})),S.list?Promise.resolve(S.list):A.call("/apia/list")]);
+      X.data=r[0];S.list=r[1];CFG.loud=!!X.data.cfg.loud;CFG.off=!!X.data.cfg.off;
+    }catch(e){if(box)box.innerHTML=navBack+'<div class="msg-box err" style="display:block">'+esc(em(e))+"</div>";return}
+    paintCost();
+  }
+  function cl(){return X.uid&&S.list?S.list.clients.find(function(c){return c.uid===X.uid}):null}
+  function row(r){
+    var c=cl(),hid=c&&(c.hid||[]).indexOf(r.k)>=0,pf=r.price!=null&&r.cost?r.price-r.cost:null,k=esc(r.k);
+    var ch=(r.flag?CHIP(FLG[r.flag][0],FLG[r.flag][1]):"")+(r.over?CHIP("فوق التجزئة","wait"):"")+(hid?CHIP("مخفية عنو","bad"):"");
+    return '<div class="apx-row v48col"><div><b>'+esc(r.name)+"</b> "+ch+"<small>كلفتي $"+f4(r.cost)+" - للمتعامل $"+f4(r.price)+" - تجزئة $"+f4(r.retail)+(pf!=null?" - ربحي $"+f4(pf):"")+'</small></div><div class="v48c"><input class="v48i" data-k="'+k+'" type="number" min="0" step="0.5" inputmode="decimal" value="'+(r.m==null?"":r.m)+'" title="'+(r.own?"نسبة خاصة بالمتعامل":r.glob?"نسبة عامة للخدمة":"النسبة الافتراضية")+'"><button type="button" class="ap-btn v48b" data-q="sm" data-k="'+k+'">تطبيق</button>'+((r.own||r.glob)?'<button type="button" class="ap-btn v48b" data-q="smx" data-k="'+k+'">حذف النسبة</button>':"")+(X.uid?'<button type="button" class="ap-btn v48b '+(hid?"ok":"")+'" data-q="hid" data-k="'+k+'">'+(hid?"إظهار":"إخفاء")+"</button>":"")+"</div></div>";
+  }
+  function pendRow(r){
+    var f=FLG[r.flag];
+    return '<div class="apx-row"><div><b>'+esc(r.name)+"</b> "+CHIP(f[0],f[1])+"<small>كلفة حية $"+f4(r.cost)+" - أساس السعر $"+f4(r.basis)+(r.to!=null?" - الجديدة $"+f4(r.to):"")+'</small></div><div class="v48c">'+(r.flag==="hold"?'<button type="button" class="ap-btn v48b ok" data-q="up" data-k="'+esc(r.k)+'">اعتماد</button>':r.flag==="pend"?'<button type="button" class="ap-btn v48b ok" data-q="down" data-k="'+esc(r.k)+'">اعتماد</button>':'<button type="button" class="ap-btn v48b" data-q="unp" data-k="'+esc(r.k)+'">تشغيل</button>')+"</div></div>";
+  }
+  function paintCost(){
+    var box=q("#body-apicost");if(!box||!X.data)return;
+    var D=X.data,s=D.sum,c=cl(),C=D.cfg;
+    var opts='<option value="">كل المتعاملين (عام)</option>'+S.list.clients.filter(function(x){return x.status==="active"}).map(function(x){return '<option value="'+esc(x.uid)+'"'+(x.uid===X.uid?" selected":"")+">"+esc(x.name||x.email)+"</option>"}).join("");
+    var h=navBack+topBar();
+    h+='<div class="auth-box wallet-box st-card"><h3>الأسعار والنسب</h3><p class="st-note">سعر المتعامل = كلفتك عند المورّد × (1 + النسبة). الخدمة ما بتنخفي لأن النسبة قلّت. إذا المورّد غلّى بيرتفع السعر تلقائياً ضمن حد القاطع، وإذا رخّص بيضل ثابت لحد موافقتك.</p>';
+    h+='<div class="ap-chips"><span class="ap-chip">'+D.rows.length+" خدمة</span>"+(s.hold?CHIP(s.hold+" معلّقة","bad"):"")+(s.pend?CHIP(s.pend+" رخّصت","wait"):"")+(s.paused?CHIP(s.paused+" موقوفة","bad"):"")+(s.over?CHIP(s.over+" فوق التجزئة","wait"):"")+(s.nocost?CHIP(s.nocost+" بلا كلفة",""):"")+"</div>";
+    h+='<div class="ap-set"><label>المتعامل<select id="v48u">'+opts+"</select></label>"+(X.uid?'<label>المتعامل المختار<input disabled value="'+esc(c?(c.margin==null?"":c.margin+"%"):"")+'"></label>':'<label>معاينة نسبة ربح %<input id="v48m" type="number" min="0" step="0.5" inputmode="decimal" value="'+esc(X.m)+'" placeholder="اختياري"></label>')+"</div>";
+    h+='<div class="v48g3"><button type="button" class="ap-btn ok" data-q="upall">اعتماد المعلّقة</button><button type="button" class="ap-btn ok" data-q="downall">اعتماد التخفيضات</button><button type="button" class="ap-btn '+(C.off?"danger":"")+'" data-q="kill">'+(C.off?"تشغيل الـ API":"إيقاف الـ API")+"</button></div></div>";
+    var need=D.rows.filter(function(r){return r.flag==="hold"||r.flag==="pend"||r.flag==="paused"});
+    if(need.length)h+='<div class="auth-box wallet-box st-card"><h3>بانتظار قرارك ('+need.length+")</h3>"+need.slice(0,10).map(pendRow).join("")+(need.length>10?'<p class="st-note">و '+(need.length-10)+" غيرها (استعمل أزرار الاعتماد فوق)</p>":"")+"</div>";
+    var ov=D.rows.filter(function(r){return r.over});
+    if(ov.length)h+='<div class="auth-box wallet-box st-card"><h3>خدمات غير متوافقة مع النسبة ('+ov.length+')</h3><p class="st-note">سعر الجملة أعلى من سعر التجزئة. غيّر نسبة الخدمة هي بس.</p>'+ov.slice(0,15).map(row).join("")+"</div>";
+    var fl=D.rows.filter(function(r){return !X.filt||(r.name+" "+r.cat).indexOf(X.filt)>=0});
+    h+='<div class="auth-box wallet-box st-card"><h3>كل الخدمات</h3><div class="ap-set"><label class="full">بحث<input id="v48f" value="'+esc(X.filt)+'" placeholder="اسم الخدمة" style="direction:rtl;text-align:right"></label></div><div id="v48rows">'+(fl.slice(0,X.n).map(row).join("")||'<div class="hist-empty">ما في نتائج</div>')+"</div>"+(fl.length>X.n?'<div class="v48g2"><button type="button" class="ap-btn" data-q="more">عرض المزيد ('+(fl.length-X.n)+")</button><span></span></div>":"")+"</div>";
+    h+='<div class="auth-box wallet-box st-card"><h3>الحمايات</h3><div class="ap-set c3"><label>حد القاطع %<input id="v48brk" type="number" min="1" inputmode="numeric" value="'+C.brk+'"></label><label>رفض للإيقاف<input id="v48rej" type="number" min="1" inputmode="numeric" value="'+C.rejN+'"></label><label>حد التجميد<input id="v48sp" type="number" min="5" inputmode="numeric" value="'+C.spike+'"></label></div><p class="st-note">القاطع: أعلى ارتفاع بكلفة المورّد قبل ما توقف الخدمة. رفض للإيقاف: عدد رفض المورّد بساعة قبل الإيقاف المؤقت. التجميد: طلبات المتعامل خلال 5 دقايق قبل ما نجمّد حسابو.</p>';
+    h+='<h4 class="st-h">مستويات الحجم</h4><p class="st-note">كل مستوى: حجم شراء شهري بالدولار، ونسبة الربح لما يوصل لهالحجم.</p><div id="v48tiers">'+tierRows(C.tiers)+'</div><div class="v48g2"><button type="button" class="ap-btn" data-q="addtier">إضافة مستوى</button><button type="button" class="ap-btn ok" data-q="cfg">حفظ</button></div><div class="ap-err" id="v48e"></div></div>';
+    box.innerHTML=h;
+  }
+  function tierRows(T){
+    T=(T&&T.length?T:[]);
+    return T.map(function(t,i){return '<div class="v48tr" data-i="'+i+'"><input class="v48i v48tm" type="number" min="0" inputmode="decimal" value="'+t.min+'" placeholder="حجم $"><input class="v48i v48tg" type="number" min="0" step="0.5" inputmode="decimal" value="'+t.margin+'" placeholder="نسبة %"><button type="button" class="ap-btn v48b danger" data-q="deltier" data-i="'+i+'">حذف</button></div>'}).join("")||'<p class="st-note">ما في مستويات.</p>';
+  }
+  function readTiers(){return Array.prototype.map.call(document.querySelectorAll("#v48tiers .v48tr"),function(r){return {min:+r.querySelector(".v48tm").value||0,margin:+r.querySelector(".v48tg").value||0}})}
+  document.addEventListener("click",async function(e){
+    var t=e.target.closest&&e.target.closest("#view-apicost [data-q]");if(!t)return;
+    var a=t.dataset.q,k=t.dataset.k;
+    var call=async function(p,b,ok){try{await A.call(p,b);if(ok)toast(ok);await loadCost()}catch(x){toast(em(x))}};
+    if(a==="loud")return toggleLoud(paintCost);
+    if(a==="more"){X.n+=5;return paintCost()}
     if(a==="up"||a==="down"||a==="upall"||a==="downall")return call("/apia/px",{act:a,k:k},"تم الاعتماد");
     if(a==="unp")return call("/apia/cfg",{unpause:k},"تم التشغيل");
-    if(a==="kill"){if(!X.data.cfg.off&&!await askDialog({icon:"🛑",title:"إيقاف كل الـ API؟",text:"كل المتعاملين رح يوقفوا فوراً لحد ما ترجّع تشغّلو.",ok:"إيقاف",danger:true}))return;return call("/apia/cfg",{off:!X.data.cfg.off},"تم")}
-    if(a==="sm"){var i=q('#v43adm input[data-k="'+k.replace(/"/g,'\\"')+'"]'),v=i&&i.value.trim();if(v===""||v==null)return toast("اكتب النسبة");var p={k:k,margin:+v};if(X.uid)p.uid=X.uid;return call("/apia/svcm",p,"تم تغيير النسبة"+(X.uid?" لهالمتعامل":" لكل المتعاملين"))}
+    if(a==="kill"){if(!X.data.cfg.off&&!await askDialog({title:"إيقاف كل الـ API؟",text:"كل المتعاملين رح يوقفوا فوراً لحد ما ترجّع تشغّلو.",ok:"إيقاف",danger:true}))return;return call("/apia/cfg",{off:!X.data.cfg.off},"تم")}
+    if(a==="sm"){var i=q('#view-apicost input.v48i[data-k="'+String(k).replace(/"/g,'\\"')+'"]'),v=i&&i.value.trim();if(!v)return toast("اكتب النسبة");var p={k:k,margin:+v};if(X.uid)p.uid=X.uid;return call("/apia/svcm",p,X.uid?"تم تغيير النسبة لهالمتعامل":"تم تغيير النسبة لكل المتعاملين")}
     if(a==="smx"){var p2={k:k,margin:null};if(X.uid)p2.uid=X.uid;return call("/apia/svcm",p2,"تم الحذف")}
-    if(a==="hid"){var c=cl();if(!c)return;var L=(c.hid||[]).slice(),ix=L.indexOf(k);if(ix>=0)L.splice(ix,1);else L.push(k);return call("/apia/set",{uid:X.uid,hid:L},"تم")}
-    if(a==="cfg"){var tiers=(q("#v43t").value||"").split(/\n+/).map(function(x){return x.trim()}).filter(Boolean).map(function(x){var p=x.split(/[:：]/);return{min:+p[0],margin:+p[1]}});return call("/apia/cfg",{brk:+q("#v43brk").value,rejN:+q("#v43rej").value,spike:+q("#v43sp").value,tiers:tiers},"تم حفظ الحمايات")}
-    if(a==="cset"){return call("/apia/set",{uid:X.uid,ips:q("#v43ip").value.trim(),maxOrder:+q("#v43mo").value||0,dailyCap:+q("#v43dc").value||0,lowUsd:+q("#v43lo").value||0,useTier:q("#v43tr").checked},"تم حفظ إعدادات المتعامل")}
+    if(a==="hid"){var c=cl();if(!c)return;var L=(c.hid||[]).slice(),ix=L.indexOf(k);if(ix>=0)L.splice(ix,1);else L.push(k);try{await A.call("/apia/set",{uid:X.uid,hid:L});S.list=null;await loadCost()}catch(x){toast(em(x))}return}
+    if(a==="addtier"){var T=readTiers();if(T.length>=6)return toast("الحد الأقصى 6 مستويات");T.push({min:0,margin:0});X.data.cfg.tiers=T;return paintCost()}
+    if(a==="deltier"){var T2=readTiers();T2.splice(+t.dataset.i,1);X.data.cfg.tiers=T2;return paintCost()}
+    if(a==="cfg"){var er=q("#v48e");er.classList.remove("on");try{await A.call("/apia/cfg",{brk:+q("#v48brk").value,rejN:+q("#v48rej").value,spike:+q("#v48sp").value,tiers:readTiers()});toast("تم حفظ الحمايات");await loadCost()}catch(x){er.textContent=em(x);er.classList.add("on")}}
+  });
+  document.addEventListener("change",function(e){if(e.target.id==="v48u"){X.uid=e.target.value;X.n=5;loadCost()}if(e.target.id==="v48m"){X.m=e.target.value;loadCost()}});
+  document.addEventListener("input",function(e){if(e.target.id==="v48f"){X.filt=e.target.value.trim();X.n=5;var p=e.target.selectionStart;paintCost();var i=q("#v48f");if(i){i.focus();i.setSelectionRange(p,p)}}});
+
+  /* ================= وثيقة API ================= */
+  var Dq={tab:"start",key:"YOUR_KEY",sid:1001,lang:"curl",st:null,out:"",act:"balance"};
+  var fill=function(x){return String(x).split("{U}").join(baseU()).split("{K}").join(Dq.key||"YOUR_KEY").split("{SID}").join(String(Dq.sid))};
+  var tbl=function(hd,rows){return '<div class="v48tw"><table class="v48t"><tr>'+hd.map(function(x){return "<th>"+esc(x)+"</th>"}).join("")+"</tr>"+rows.map(function(r){return "<tr>"+r.map(function(c,i){return "<td>"+(/^[A-Za-z0-9_<>\/ .:{}\-]+$/.test(c)&&i===0?'<span dir="ltr">'+esc(fill(c))+"</span>":esc(fill(c)))+"</td>"}).join("")+"</tr>"}).join("")+"</table></div>"};
+  var code=function(x,id){return '<div class="v48pre" id="'+(id||"")+'">'+esc(fill(x))+'</div><div class="v48g2" style="margin-top:2px"><button type="button" class="ap-btn" data-q="copy" data-x="'+esc(fill(x)).replace(/\n/g,"&#10;")+'">نسخ</button><span></span></div>'};
+  var EXS=function(){
+    var U=baseU(),K=Dq.key||"YOUR_KEY",S=Dq.sid;
+    return {
+      curl:"curl -X POST '"+U+"' \\\n  -H 'X-API-Key: "+K+"' \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"action\":\"add\",\"service\":"+S+",\"id\":\"123456789\",\"ref\":\"order-77\"}'",
+      python:"import requests\n\nAPI = \""+U+"\"\nKEY = \""+K+"\"\n\ndef call(**p):\n    return requests.post(API, json=p, headers={\"X-API-Key\": KEY}, timeout=30).json()\n\nprint(call(action=\"balance\"))\nr = call(action=\"add\", service="+S+", id=\"123456789\", ref=\"order-77\")\nprint(r)\nprint(call(action=\"status\", order=\"order-77\"))",
+      php:"<?php\n$api = \""+U+"\"; $key = \""+K+"\";\nfunction call($p) { global $api, $key;\n  $c = curl_init($api);\n  curl_setopt_array($c, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true,\n    CURLOPT_HTTPHEADER => [\"X-API-Key: $key\", \"Content-Type: application/json\"],\n    CURLOPT_POSTFIELDS => json_encode($p)]);\n  return json_decode(curl_exec($c), true);\n}\nprint_r(call([\"action\" => \"balance\"]));\nprint_r(call([\"action\" => \"add\", \"service\" => "+S+", \"id\" => \"123456789\", \"ref\" => \"order-77\"]));",
+      node:"const API = \""+U+"\", KEY = \""+K+"\";\nconst call = (p) => fetch(API, {\n  method: \"POST\",\n  headers: { \"X-API-Key\": KEY, \"Content-Type\": \"application/json\" },\n  body: JSON.stringify(p)\n}).then(r => r.json());\n\ncall({ action: \"balance\" }).then(console.log);\ncall({ action: \"add\", service: "+S+", id: \"123456789\", ref: \"order-77\" }).then(console.log);"
+    };
+  };
+  var SAMPLE={balance:{action:"balance"},services:{action:"services"},retail:{action:"retail"},add:{action:"add",service:1001,id:"123456789",ref:"test-1"},status:{action:"status",order:"test-1"},changes:{action:"changes",since:0}};
+  function blk(b){
+    if(b.t==="p")return '<p class="ap-p">'+esc(fill(b.x))+"</p>";
+    if(b.t==="h")return '<h4 class="st-h">'+esc(b.x)+"</h4>";
+    if(b.t==="code")return code(b.x);
+    if(b.t==="tbl")return tbl(b.h,b.r);
+    if(b.t==="act"){
+      var h='<div class="v48a"><h4>'+esc(b.n)+'</h4><p class="ap-p" style="margin:0">'+esc(b.d)+"</p>";
+      if(b.p.length)h+=tbl(["الحقل","الشرح"],b.p);
+      h+='<p class="st-note" style="margin:6px 0 0">ابعت</p>'+code(b.s)+'<p class="st-note" style="margin:0">بيرجعلك</p>'+code(b.r);
+      if(b.note)h+='<p class="st-note">'+esc(b.note)+"</p>";
+      return h+"</div>";
+    }
+    if(b.t==="ex"){
+      var E=EXS(),L=[["curl","cURL"],["python","Python"],["php","PHP"],["node","Node.js"]];
+      return '<div class="ap-set"><label class="full">مفتاحك (بيتعبّى بالأمثلة، ما بينحفظ)<input id="v48key" dir="ltr" value="'+esc(Dq.key==="YOUR_KEY"?"":Dq.key)+'" placeholder="arx_live_..." autocomplete="off"></label></div><div class="ap-chips">'+L.map(function(l){return '<button type="button" class="chip '+(Dq.lang===l[0]?"on":"")+'" data-q="lang" data-l="'+l[0]+'">'+l[1]+"</button>"}).join("")+"</div>"+code(E[Dq.lang]);
+    }
+    if(b.t==="try"){
+      return '<div class="ap-set"><label class="full">المفتاح (استعمل test)<input id="v48tkey" dir="ltr" value="'+esc(Dq.key==="YOUR_KEY"?"":Dq.key)+'" placeholder="arx_test_..." autocomplete="off"></label><label class="full">الإجراء<select id="v48tact">'+Object.keys(SAMPLE).map(function(k){return '<option value="'+k+'"'+(Dq.act===k?" selected":"")+">"+k+"</option>"}).join("")+'</select></label></div><textarea class="v48in" id="v48tbody" spellcheck="false">'+esc(JSON.stringify(SAMPLE[Dq.act],null,2))+'</textarea><div class="v48g2"><button type="button" class="ap-btn ok" data-q="send">إرسال</button><span></span></div><div class="v48pre" id="v48tout" style="min-height:40px">'+esc(Dq.out)+"</div>";
+    }
+    return "";
   }
-  document.addEventListener("click",function(e){var t=e.target.closest&&e.target.closest("#v43adm [data-x]");if(t)act(t.dataset.x,t)});
-  document.addEventListener("change",function(e){if(e.target.id==="v43u"){X.uid=e.target.value;X.n=30;load()}if(e.target.id==="v43m"){X.m=e.target.value;load()}});
-  document.addEventListener("input",function(e){if(e.target.id==="v43f"){X.filt=e.target.value.trim();X.n=30;var p=e.target.selectionStart;paint();var i=q("#v43f");if(i){i.focus();i.setSelectionRange(p,p)}}});
-  var od=A.drawApiAdmin;
-  if(od)A.drawApiAdmin=function(){od.apply(this,arguments);var box=q("#body-apiadmin");if(!box)return;box.querySelectorAll("h3").forEach(function(h){if(h.textContent.indexOf("الحد الأدنى للهامش")>=0){var c=h.closest(".auth-box,.st-card")||h.parentNode;c.remove()}});var d=document.createElement("div");d.id="v43adm";d.innerHTML='<div class="hist-empty">جاري تحميل التكاليف...</div>';var nav=box.firstElementChild;nav?nav.after(d):box.prepend(d);X.list=null;load()};
-  /* ======== المتعامل: Webhook + الوثيقة ======== */
+  A.renderApiDocs=function(){
+    var box=q("#body-apidocs");if(!box)return;
+    var sec=DOCS.filter(function(s){return s.id===Dq.tab})[0]||DOCS[0];
+    var h='<div class="auth-box wallet-box st-card"><h3>الحالة والتحميل</h3><p class="st-note">دليل بسيط لربط موقعك أو بوتك مع ARMEX STORE.</p>';
+    if(Dq.st){var s=Dq.st;h+='<div class="ap-kv"><div><small>حالة الـ API</small><b>'+(s.off?"متوقف مؤقتاً":"شغّال")+"</b></div><div><small>خدمات موقوفة مؤقتاً</small><b>"+(s.paused+s.held)+"</b></div><div style=\"grid-column:1/-1\"><small>آخر تغيّر أسعار</small><b>"+(s.lastChange?new Date(s.lastChange).toLocaleString("ar-SY"):"لا يوجد")+"</b></div></div>"}
+    h+='<div class="v48g2"><a class="ap-btn" style="display:flex;align-items:center;justify-content:center;text-decoration:none;color:inherit" href="armex-api-docs.pdf" target="_blank" rel="noopener">تحميل الوثيقة PDF</a><a class="ap-btn" style="display:flex;align-items:center;justify-content:center;text-decoration:none;color:inherit" href="#/apiclient">صفحة API للمطورين</a></div></div>';
+    h+='<div class="ap-chips">'+DOCS.map(function(s){return '<button type="button" class="chip '+(s.id===sec.id?"on":"")+'" data-q="dtab" data-t="'+s.id+'">'+esc(s.t)+"</button>"}).join("")+"</div>";
+    h+='<div class="auth-box wallet-box st-card"><h3>'+esc(sec.t)+"</h3>"+sec.b.map(blk).join("")+"</div>";
+    box.innerHTML=h;
+  };
+  async function docsInit(){
+    A.renderApiDocs();
+    try{var c=await A.call("/apic/catalog");var l=c&&c.services;if(l&&l.length){Dq.sid=l[0].service}}catch(e){}
+    try{Dq.st=await A.call("/apic/state")}catch(e){}
+    A.renderApiDocs();
+  }
+  document.addEventListener("click",async function(e){
+    var t=e.target.closest&&e.target.closest("#view-apidocs [data-q]");if(!t)return;
+    var a=t.dataset.q;
+    if(a==="dtab"){Dq.tab=t.dataset.t;A.renderApiDocs();window.scrollTo(0,0);return}
+    if(a==="lang"){Dq.lang=t.dataset.l;return A.renderApiDocs()}
+    if(a==="copy"){return copyText(t.dataset.x,"النص")}
+    if(a==="send"){
+      var kk=(q("#v48tkey").value||"").trim(),body;Dq.key=kk||"YOUR_KEY";
+      try{body=JSON.parse(q("#v48tbody").value)}catch(x){q("#v48tout").textContent="الـ JSON غير صالح";return}
+      body.key=kk;t.disabled=true;q("#v48tout").textContent="...";
+      try{var r=await fetch(baseU(),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});var j=await r.text();try{j=JSON.stringify(JSON.parse(j),null,2)}catch(x){}Dq.out="HTTP "+r.status+"\n"+j}catch(x){Dq.out="تعذّر الاتصال: "+em(x)}
+      A.renderApiDocs();return;
+    }
+  });
+  document.addEventListener("input",function(e){
+    if(e.target.id==="v48key"){Dq.key=e.target.value.trim()||"YOUR_KEY";var p=e.target.selectionStart;A.renderApiDocs();var i=q("#v48key");if(i){i.focus();i.setSelectionRange(p,p)}}
+  });
+  document.addEventListener("change",function(e){if(e.target.id==="v48tact"){Dq.act=e.target.value;Dq.out="";var k=q("#v48tkey");if(k)Dq.key=k.value.trim()||"YOUR_KEY";A.renderApiDocs()}});
+
+  /* ---------- ربط بالتنقل والقائمة ---------- */
+  var _s=A.syncNav;
+  A.syncNav=function(){
+    _s();var nav=q("#dwNav");if(!nav)return;
+    var mk=function(p,t,adm,ic){var b=nav.querySelector('[data-p="'+p+'"]');if(!b){b=document.createElement("a");b.href="#/"+p;b.dataset.p=p;if(adm)b.className="adm-only";b.innerHTML='<span class="dw-ic" style="font:800 11px Cairo,sans-serif">'+ic+"</span>"+t;var ref=nav.querySelector('[data-p="apiadmin"]');ref&&ref.nextSibling?nav.insertBefore(b,ref.nextSibling):nav.appendChild(b)}if(adm)b.hidden=!isAdmin()};
+    mk("apicost","كلفة متعاملو API",true,"API");
+    mk("apidocs","وثيقة API",false,"API");
+  };
+  var _r=A.onRoute;
+  A.onRoute=function(page,parts){
+    _r(page,parts);
+    if(page==="apiadmin"){S.list=null;S.logs={};A.renderApiAdmin()}
+    if(page==="apicost"){X.data=null;S.list=null;A.renderApiCost()}
+    if(page==="apidocs"){docsInit()}
+  };
+  /* ---------- Webhook للمتعامل (صفحة API للمطورين) ---------- */
   var oc=A.drawApiClient;
-  function docs(){
-    var U=(typeof proxyBase==="function"?proxyBase():"https://YOUR-PROXY.pages.dev")+"/api/v1";
-    var E=[["invalid_key","401","المفتاح غلط أو موقوف"],["too_many_attempts","429","محاولات خاطئة كتيرة"],["suspended","403","الحساب موقوف"],["not_active","403","الحساب لسا قيد المراجعة (استخدم مفتاح test)"],["api_paused","503","الـ API موقوف مؤقتاً للصيانة"],["ip_not_allowed","403","الـ IP غير مسموح"],["rate_limit","429","طلبات كتيرة بالدقيقة"],["bad_action","400","action غير معروف"],["bad_service","404","رقم خدمة غلط"],["service_unavailable","409","الخدمة غير متاحة حالياً"],["price_changed","409","السعر تغيّر ويفوق max_rate (بيرجع rate الجديد)"],["order_too_big","403","الطلب أكبر من الحد المسموح لحسابك"],["daily_limit","429","وصلت السقف اليومي"],["bad_quantity","400","كمية غير صالحة"],["missing_<param>","400","حقل مطلوب ناقص"],["bad_id / bad_email / bad_number","400","قيمة حقل غير صحيحة"],["missing_order","400","ما بعتّ order أو orders"],["hidden","403","الميزة غير مفعّلة لحسابك"],["insufficient / balance","402","الرصيد ما بكفي"],["server","500","خطأ عندنا، جرّب بعد شوي"]];
-    var rows=E.map(function(x){return "<tr><td><code>"+esc(x[0])+"</code></td><td>"+x[1]+"</td><td>"+esc(x[2])+"</td></tr>"}).join("");
-    var P=function(s){return "<pre>"+esc(s)+"</pre>"};
-    return '<div class="auth-box wallet-box st-card v43"><h3>📖 وثيقة الـ API والردود</h3><p class="st-note">كل الطلبات POST على العنوان التالي، والمفتاح بـ <code>X-API-Key</code> أو <code>Authorization: Bearer</code> أو حقل <code>key</code>. الأسعار بالدولار.</p>'+P(U)+
-    '<details open><summary>الإجراءات (action)</summary><table><tr><th>action</th><th>الوصف</th><th>مثال رد</th></tr><tr><td><code>balance</code></td><td>رصيدك</td><td><code>{"ok":true,"balance_usd":12.5,"balance_syp":..,"usd_rate":..}</code></td></tr><tr><td><code>services</code></td><td>قائمة الخدمات بأسعارك</td><td><code>{"ok":true,"count":N,"services":[{"service":1001,"name":..,"rate":1.21,"rate_per":"order","min":1,"max":1,"params":[{"name":"id"}]}]}</code></td></tr><tr><td><code>retail</code></td><td>أسعار التجزئة (إذا مفعّلة)</td><td>نفس services</td></tr><tr><td><code>add</code></td><td>طلب جديد: service + حقول الخدمة + quantity (اختياري) + ref (منع التكرار) + max_rate (حد أعلى للسعر)</td><td><code>{"ok":true,"order":123,"charge_usd":1.21,"status":"Pending"}</code></td></tr><tr><td><code>status</code></td><td>order أو orders (مفصولة بفاصلة)</td><td><code>{"ok":true,"order":123,"status":"Completed"}</code></td></tr><tr><td><code>changes</code></td><td>الخدمات اللي تغيّر سعرها منذ since (ميلي ثانية)</td><td><code>{"ok":true,"now":..,"count":N,"changes":[{"service":1001,"rate":1.3,"changed_at":..}]}</code></td></tr></table></details>'+
-    '<details><summary>الحالات</summary><p class="st-note"><code>Pending</code> قيد التنفيذ · <code>Completed</code> مكتمل · <code>Canceled</code> مرفوض (انرجّع المبلغ تلقائياً، وبيجي <code>refunded:true</code> مع <code>reason</code>).</p></details>'+
-    '<details><summary>مثال cURL</summary>'+P("curl -X POST '"+U+"' \\\n -H 'X-API-Key: YOUR_KEY' -H 'Content-Type: application/json' \\\n -d '{\"action\":\"add\",\"service\":1001,\"id\":\"123456789\",\"ref\":\"order-77\",\"max_rate\":1.5}'")+"</details>"+
-    '<details><summary>مثال Python</summary>'+P("import requests\nr = requests.post('"+U+"',\n  headers={'X-API-Key': 'YOUR_KEY'},\n  json={'action': 'add', 'service': 1001, 'id': '123456789', 'ref': 'order-77'})\nprint(r.json())")+"</details>"+
-    '<details><summary>مثال PHP</summary>'+P("$ch = curl_init('"+U+"');\ncurl_setopt_array($ch, [CURLOPT_POST=>1, CURLOPT_RETURNTRANSFER=>1,\n CURLOPT_HTTPHEADER=>['X-API-Key: YOUR_KEY','Content-Type: application/json'],\n CURLOPT_POSTFIELDS=>json_encode(['action'=>'add','service'=>1001,'id'=>'123456789'])]);\n$res = json_decode(curl_exec($ch), true);")+"</details>"+
-    '<details><summary>الأخطاء</summary><p class="st-note">الرد دايماً <code>{"ok":false,"error":"code","message":"..."}</code> مع كود HTTP:</p><div style="overflow:auto"><table><tr><th>error</th><th>HTTP</th><th>المعنى</th></tr>'+rows+"</table></div></details>"+
-    '<details><summary>تغيّر الأسعار</summary><p class="st-note">أسعارك مرتبطة بكلفة المورّد: لو غلّى السعر بيرتفع تلقائياً، ولو رخّص بيضل ثابت لحد ما نوافق. للحماية ابعت <code>max_rate</code> مع <code>add</code>: إذا السعر الحالي أعلى منو بيرجع 409 <code>price_changed</code> مع <code>rate</code> الجديد وما بينخصم شي. وفيك تسحب التغييرات بـ <code>changes</code> أو تستقبلها بـ Webhook.</p></details>'+
-    '<details><summary>Webhook (إشعارات لسيرفرك)</summary><p class="st-note">بنبعت POST JSON لرابطك، والهيدر <code>X-Armex-Event</code> فيه نوع الحدث، و<code>X-Armex-Signature: sha256=…</code> هو HMAC-SHA256 لجسم الطلب الخام بسرّ الـ Webhook. الأحداث: <code>price_changed</code> (تغيّر سعر خدمات) · <code>low_balance</code> (رصيدك قليل) · <code>ping</code> (اختبار).</p>'+P("import hmac, hashlib\nok = hmac.compare_digest(\n  'sha256=' + hmac.new(SECRET.encode(), raw_body, hashlib.sha256).hexdigest(),\n  request.headers['X-Armex-Signature'])")+"</details></div>";
-  }
   async function hookCard(){
     var b=q("#v43cl");if(!b)return;var me=null;try{me=(await A.call("/apic/me")).client}catch(e){}
-    var h=docs();
-    if(me)h='<div class="auth-box wallet-box st-card v43"><h3>🔔 Webhook</h3><p class="st-note">رابط https عام بيستقبل إشعارات تغيّر الأسعار وتنبيه الرصيد.</p><input class="fld" id="v43hu" dir="ltr" placeholder="https://yoursite.com/armex-hook" value="'+esc(me.hook||"")+'">'+(me.hookSecret?'<p class="st-note">سرّ التوقيع: <b dir="ltr" id="v43hs">'+esc(me.hookSecret)+'</b></p>':"")+'<div class="v43-in" style="margin-top:8px"><button class="v43-b ok" data-h="save">حفظ</button><button class="v43-b" data-h="test">حفظ + اختبار</button></div><div class="ap-err" id="v43he"></div>'+(me.ips&&me.ips.length?'<p class="st-note">IP المسموحة لحسابك: <span dir="ltr">'+esc(me.ips.join(" "))+"</span></p>":"")+"</div>"+h;
+    var h='<div class="auth-box wallet-box st-card"><h3>وثيقة الـ API</h3><p class="st-note">شرح كامل بالأمثلة والأخطاء وتغيّر الأسعار والـ Webhook، مع ملف PDF.</p><div class="v48g2"><a class="ap-btn" style="display:flex;align-items:center;justify-content:center;text-decoration:none;color:inherit" href="#/apidocs">فتح الوثيقة</a><span></span></div></div>';
+    if(me)h+='<div class="auth-box wallet-box st-card"><h3>Webhook</h3><p class="st-note">رابط https عام بيستقبل إشعارات تغيّر الأسعار وتنبيه الرصيد.</p><div class="ap-set"><label class="full">الرابط<input id="v43hu" dir="ltr" placeholder="https://yoursite.com/armex-hook" value="'+esc(me.hook||"")+'"></label></div>'+(me.hookSecret?'<p class="st-note">سرّ التوقيع: <b dir="ltr" id="v43hs">'+esc(me.hookSecret)+"</b></p>":"")+'<div class="v48g2"><button type="button" class="ap-btn ok" data-h="save">حفظ</button><button type="button" class="ap-btn" data-h="test">حفظ واختبار</button></div><div class="ap-err" id="v43he"></div>'+(me.ips&&me.ips.length?'<p class="st-note">IP المسموحة لحسابك: <span dir="ltr">'+esc(me.ips.join(" "))+"</span></p>":"")+"</div>";
     b.innerHTML=h;
   }
   document.addEventListener("click",async function(e){var t=e.target.closest&&e.target.closest("#v43cl [data-h]");if(!t)return;t.disabled=true;var er=q("#v43he");try{var r=await A.call("/apic/hook",{url:q("#v43hu").value.trim(),test:t.dataset.h==="test"});toast(r.ping&&r.ping.ok===false?"انحفظ بس الاختبار فشل":"تم الحفظ");hookCard()}catch(x){if(er){er.textContent=em(x);er.classList.add("on")}}t.disabled=false});

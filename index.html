@@ -1484,6 +1484,159 @@ else if(page==="tcheck")renderCheck(decodeURIComponent(parts[1]||""))};
   if(oc)A.drawApiClient=function(){oc.apply(this,arguments);var box=q("#body-apiclient");if(!box)return;var d=document.createElement("div");d.id="v43cl";box.appendChild(d);hookCard()};
 })(ARMEX);
 
+/* ---------- v50: رقم تسلسلي لكل حساب + بحث بالرقم + تعديل الرصيد بسبب وتراجع + بانر الرصيد القليل ---------- */
+(function(A){
+  var st=document.createElement("style");st.id="v50css";
+  st.textContent=
+  ".dw-no,.acno{display:inline-block;margin-inline-start:6px;font-size:12px;font-weight:700;color:#ffffff99;cursor:pointer;direction:ltr;unicode-bidi:isolate;vertical-align:middle}"+
+  ".light-mode .dw-no,.light-mode .acno{color:#6a5a8a}"+
+  ".dw-acc{display:flex;gap:8px;padding:2px 4px 8px}.dw-acc[hidden]{display:none}"+
+  ".dw-acc input{flex:1;min-width:0;height:40px;padding:0 12px;border-radius:12px;border:1px solid rgba(138,43,226,.4);background:#ffffff0a;color:inherit;font:600 13px Cairo,sans-serif;direction:ltr;text-align:right}"+
+  ".dw-acc button{flex:none;height:40px;padding:0 14px;border-radius:12px;border:none;background:linear-gradient(135deg,#6b21a8,#8a2be2);color:#fff;font:700 13px Cairo,sans-serif;cursor:pointer}"+
+  ".v50adj{margin:6px 0 4px}.v50adj .order-field{margin-top:8px}.v50adj .admin-btns{margin-top:10px}"+
+  ".v50adj .st-u b{font-size:12.5px}.v50adj .st-u span[dir]{font-weight:800}"+
+  /* بانر الرصيد القليل: أصغر وأنعم */
+  ".lowbal{padding:7px 12px!important;border-radius:14px!important;border-width:1px!important;border-color:rgba(255,170,0,.35)!important;background:rgba(255,170,0,.06)!important;margin:0 auto 10px!important;gap:8px!important;font-size:12.5px!important;line-height:1.4!important;min-height:0!important;box-shadow:none!important}"+
+  ".lowbal .lb-acts{gap:4px!important}.lowbal a{padding:5px 12px!important;font-size:12px!important;font-weight:700!important;line-height:1.4!important}.lowbal button{font-size:16px!important;padding:0 4px!important}";
+  document.head.appendChild(st);
+
+  var myNo=0,tried="",retry=null,bf=false,bfDone=false,bfAt=0,busy={};
+  function drawerClose(){var c=document.querySelector(".dw-close");if(c)c.click()}
+  function dig(v){try{return toLatinDigits(String(v==null?"":v))}catch(e){return String(v==null?"":v)}}
+
+  /* رقم الزبون جنب اسمو بالقائمة الجانبية */
+  function noLoad(){
+    if(!state.user||tried===state.user.uid)return;
+    var uid=state.user.uid;tried=uid;
+    A.call("/acct/me",{}).then(function(r){
+      if(state.user&&state.user.uid!==uid)return;
+      if(r&&r.no>0){myNo=r.no;paint()}else{clearTimeout(retry);retry=setTimeout(function(){tried=""},90000)}
+    }).catch(function(){clearTimeout(retry);retry=setTimeout(function(){tried=""},120000)});
+  }
+  function paint(){
+    if(!myNo||!state.user)return;
+    document.querySelectorAll(".dw-name").forEach(function(n){
+      if(n.querySelector(".dw-no"))return;
+      var s=document.createElement("span");s.className="dw-no";s.dataset.no=myNo;s.title="اضغط للنسخ";s.textContent="#"+myNo;n.appendChild(s);
+    });
+  }
+  document.addEventListener("click",function(e){
+    var t=e.target.closest&&e.target.closest(".dw-no,.acno");if(!t)return;
+    e.preventDefault();e.stopPropagation();copyText(String(t.dataset.no||t.textContent.replace(/\D/g,"")),"رقم الحساب");
+  },true);
+
+  /* ترقيم الحسابات القديمة: مرة وحدة، تلقائي للأدمن */
+  async function backfill(){
+    if(bf||bfDone||Date.now()<bfAt)return;bf=true;bfAt=Date.now()+60000;
+    try{
+      var s=await A.call("/acct/state",{});if(s.done){bfDone=true;bf=false;return}
+      try{var lk=+localStorage.getItem("armex_bf50")||0;if(Date.now()-lk<60000){bf=false;return}localStorage.setItem("armex_bf50",String(Date.now()))}catch(e){}
+      toast("عم يتم ترقيم الحسابات القديمة");
+      for(var i=0;i<80;i++){var r=await A.call("/acct/backfill",{});if(r.done||(!r.did&&!r.left))break}
+      toast("خلص ترقيم الحسابات");bfDone=true;
+    }catch(e){}
+    bf=false;
+  }
+
+  /* حقل رقم الحساب بالقائمة الجانبية للأدمن */
+  var _s=A.syncNav;
+  A.syncNav=function(){
+    _s();
+    var nav=$("dwNav");if(!nav)return;
+    var row=$("dwAcc");
+    if(!row){
+      row=document.createElement("div");row.id="dwAcc";row.className="dw-acc adm-only";
+      row.innerHTML='<input id="dwAccQ" type="search" inputmode="numeric" placeholder="رقم الحساب مثل 1042" autocomplete="off"><button type="button" id="dwAccGo">فتح</button>';
+      var first=nav.firstElementChild;first?first.before(row):nav.appendChild(row);
+    }
+    row.hidden=!isAdmin();
+  };
+  async function goAcc(q){
+    q=dig(q).replace(/\D/g,"");if(q.length<3){toast("اكتب رقم الحساب");return}
+    try{
+      var r=await A.call("/acct/find",{q:q});
+      drawerClose();location.hash="#/levels";
+      var n=0,iv=setInterval(function(){n++;if($("lvCard")){clearInterval(iv);A.openCustomer(r.user.uid)}else if(n>40)clearInterval(iv)},120);
+    }catch(e){toast(errMsg(e))}
+  }
+  document.addEventListener("click",function(e){if(e.target.closest&&e.target.closest("#dwAccGo")){e.preventDefault();goAcc($("dwAccQ").value)}});
+  document.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target&&e.target.id==="dwAccQ"){e.preventDefault();goAcc(e.target.value)}});
+
+  /* بحث بالرقم بحقل بحث الزبائن */
+  var tm=null;
+  document.addEventListener("input",function(e){
+    var t=e.target;if(!t||t.id!=="lvSearch")return;
+    var v=dig(t.value).trim();if(!/^#?\d{3,8}$/.test(v))return;
+    e.stopImmediatePropagation();clearTimeout(tm);
+    tm=setTimeout(async function(){
+      var box=$("lvRes");if(!box)return;
+      try{
+        var r=await A.call("/acct/find",{q:v.replace("#","")}),u=r.user;
+        box.innerHTML='<button type="button" class="lv-res" data-pick="'+esc(u.uid)+'"><b>'+esc(u.name||"زبون")+' <span class="acno" data-no="'+u.no+'">#'+u.no+'</span></b><small dir="ltr">'+esc(u.email||"")+"</small></button>";
+        box.firstElementChild.click();
+      }catch(err){box.innerHTML='<div class="hist-empty">'+esc(errMsg(err))+"</div>"}
+    },300);
+  },true);
+
+  /* رقم جنب الاسم بقوائم الأدمن */
+  function decorate(){
+    var root=$("body-levels");if(!root||!isAdmin())return;
+    var els=[].slice.call(root.querySelectorAll("[data-pick],.lv-cand [data-uid]")).filter(function(x){return !x.dataset.n50});
+    if(!els.length)return;
+    var ids=[];els.forEach(function(x){x.dataset.n50="1";var id=x.dataset.pick||x.dataset.uid;if(id&&ids.indexOf(id)<0)ids.push(id)});
+    A.call("/acct/nos",{uids:ids.slice(0,60)}).then(function(r){
+      els.forEach(function(x){
+        var id=x.dataset.pick||x.dataset.uid,n=r.map&&r.map[id];if(!n)return;
+        var c=x.closest(".lv-cand"),b=c?c.querySelector("b"):x.querySelector("b");
+        if(b&&!b.querySelector(".acno"))b.insertAdjacentHTML("beforeend",' <span class="acno" data-no="'+n+'">#'+n+"</span>");
+      });
+    }).catch(function(){});
+  }
+
+  /* بطاقة الزبون: رقم + تعديل الرصيد بسبب + تراجع + سجل */
+  var fmtAmt=function(a){return (a>0?"+":"-")+fmtC(Math.abs(a))};
+  async function cardExtra(uid){
+    var box=$("lvCard"),card=box&&box.querySelector(".lv-card");if(!card||card.querySelector(".v50adj"))return;
+    var res=await Promise.all([A.call("/acct/nos",{uids:[uid]}),A.call("/acct/log",{uid:uid})]);
+    card=$("lvCard")&&$("lvCard").querySelector(".lv-card");if(!card||card.querySelector(".v50adj"))return;
+    var no=res[0].map&&res[0].map[uid],rows=res[1].rows||[];
+    var h=card.querySelector("h3");if(h&&no&&!h.querySelector(".acno"))h.insertAdjacentHTML("beforeend",' <span class="acno" data-no="'+no+'">#'+no+"</span>");
+    var sec=document.createElement("div");sec.className="v50adj";sec.dataset.uid=uid;
+    sec.innerHTML='<h4 class="st-h">تعديل الرصيد</h4>'+
+      '<div class="order-field"><input class="v50a" type="text" inputmode="decimal" placeholder="المبلغ بالليرة السورية" autocomplete="off"></div>'+
+      '<div class="order-field"><input class="v50r" type="text" maxlength="80" placeholder="السبب (إجباري)" autocomplete="off"></div>'+
+      '<div class="admin-btns"><button type="button" class="form-btn ok" data-v50="add">إضافة</button><button type="button" class="form-btn no" data-v50="sub">خصم</button></div>'+
+      '<div class="lv-btns" style="grid-template-columns:1fr"><button type="button" class="form-btn ghost" data-v50="undo"'+(rows.some(function(r){return r.kind==="adj"&&r.undone!==true})?"":" disabled")+'>تراجع عن آخر تعديل</button></div>'+
+      (rows.length?'<h4 class="st-h">آخر تعديلات الرصيد</h4>'+rows.map(function(r){return '<div class="st-u sm"><b>'+esc(r.reason||"")+(r.kind==="adj"&&r.undone===true?" (تم التراجع)":"")+"</b><small>"+new Date(+r.at).toLocaleString("ar")+" · "+esc(r.by||"")+'</small><span dir="ltr">'+fmtAmt(+r.amt||0)+"</span></div>"}).join(""):"");
+    var anchor=card.querySelector(".lv-btns");anchor?anchor.before(sec):card.appendChild(sec);
+  }
+  var _oc=A.openCustomer;
+  if(typeof _oc==="function")A.openCustomer=async function(uid){var r=await _oc.apply(this,arguments);try{await cardExtra(uid)}catch(e){}return r};
+  document.addEventListener("click",async function(e){
+    var b=e.target.closest&&e.target.closest("[data-v50]");if(!b)return;
+    var sec=b.closest(".v50adj"),uid=sec&&sec.dataset.uid;if(!uid||busy[uid])return;
+    var k=b.dataset.v50;
+    try{
+      if(k==="undo"){
+        if(!(await askDialog({title:"تراجع عن آخر تعديل؟",text:"رح يرجع رصيد الزبون متل ما كان قبل آخر تعديل.",ok:"تراجع",danger:true})))return;
+        busy[uid]=1;await A.call("/acct/undo",{uid:uid});toast("تم التراجع");
+      }else{
+        var amt=parseFloat(dig(sec.querySelector(".v50a").value).replace(/[^0-9.]/g,"")),why=sec.querySelector(".v50r").value.trim();
+        if(!(amt>0)){toast("اكتب مبلغ صحيح");return}
+        if(why.length<2){toast("اكتب سبب التعديل");return}
+        busy[uid]=1;await A.call("/acct/adjust",{uid:uid,amount:k==="sub"?-amt:amt,reason:why});toast(k==="sub"?"تم خصم الرصيد":"تمت إضافة الرصيد");
+      }
+      busy[uid]=0;A.openCustomer(uid);
+    }catch(err){busy[uid]=0;toast(errMsg(err))}
+  });
+
+  var raf=0;
+  new MutationObserver(function(){
+    if(raf)return;
+    raf=requestAnimationFrame(function(){raf=0;noLoad();paint();if(isAdmin()){backfill();decorate()}});
+  }).observe(document.body,{childList:true,subtree:true});
+})(ARMEX);
+
 window.addEventListener("hashchange",route);route();(async()=>{await initFirebase();if(state.fb){attachAuth();startPrices();ARMEX.start()}else{state.ready=true;route()}})();</script>
 <script>(function(){function f(){var t=document.getElementById("heroTick");if(!t||!t.firstElementChild)return;var d=t.firstElementChild.scrollWidth-t.clientWidth;t.style.setProperty("--d",Math.max(0,d)+"px");t.classList.toggle("on",d>4)}addEventListener("load",f);addEventListener("resize",f);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(f);setTimeout(f,300)})()</script></body>
 </html>
